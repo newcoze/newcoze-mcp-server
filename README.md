@@ -1,110 +1,20 @@
-# COZE MCP Server
+# Newcoze MCP Server
 
-A Model Context Protocol server that provides coze resource and tool.
+Model Context Protocol (MCP) server aligned with Newcoze OpenAPI v1 (`docs/openapi.md`).
 
-### Available Tools
+## Environment Variables
 
-- `get_me`: Get self user info
-- `list_workspaces`: List workspaces
-- `chat_with_workflow`: Chat with workflow
-- `list_voices`: List voice
+- `NEWCOZE_API_TOKEN` (or `COZE_API_TOKEN`): Space-bound API key (`ncz_...`).
+- `NEWCOZE_API_BASE` (or `COZE_API_BASE`): Base URL of the Newcoze backend (e.g. `http://localhost:8888`).
 
-## Installation
+## Exposed Tools (7)
 
-### Using uv (recommended)
-
-When using [`uv`](https://docs.astral.sh/uv/) no specific installation is needed. We will
-use [`uvx`](https://docs.astral.sh/uv/guides/tools/) to directly run *coze-mcp-server*.
-
-### Using PIP
-
-Alternatively you can install `coze-mcp-server` via pip:
-
-```bash
-pip install coze-mcp-server
-```
-
-After installation, you can run it as a script using:
-
-```bash
-python -m coze_mcp_server
-```
-
-## Configuration
-
-### Configure for Claude.app
-
-Add to your Claude settings:
-
-<details>
-<summary>Using uvx</summary>
-
-```json
-"mcpServers": {
-  "coze-mcp-server": {
-    "command": "uvx",
-    "args": ["coze-mcp-server"]
-  }
-}
-```
-</details>
-
-<details>
-<summary>Using docker</summary>
-
-```json
-"mcpServers": {
-  "coze-mcp-server": {
-    "command": "docker",
-    "args": ["run", "-i", "--rm", "ghcr.io/coze-dev/coze-mcp-server"]
-  }
-}
-```
-</details>
-
-<details>
-<summary>Using pip installation</summary>
-
-```json
-"mcpServers": {
-  "coze-mcp-server": {
-    "command": "python",
-    "args": ["-m", "coze_mcp_server"]
-  }
-}
-```
-</details>
-
-### Configure for Zed
-
-Add to your Zed settings.json:
-
-<details>
-<summary>Using uvx</summary>
-
-```json
-"context_servers": [
-  "coze-mcp-server": {
-    "command": "uvx",
-    "args": ["coze-mcp-server"]
-  }
-],
-```
-</details>
-
-<details>
-<summary>Using pip installation</summary>
-
-```json
-"context_servers": {
-  "coze-mcp-server": {
-    "command": "python",
-    "args": ["-m", "coze_mcp_server"]
-  }
-},
-```
-</details>
-
-## License
-
-MIT License.
+| Tool | Underlying Endpoint |
+|---|---|
+| `list_workflows` | `GET /v1/workflows` |
+| `get_workflow_info` | `GET /v1/workflows/:workflow_id` |
+| `run_workflow` | `POST /v1/workflows/run` |
+| `chat_with_workflow` | `POST /v1/workflows/chat` |
+| `clear_chat_context` | `POST /v1/workflows/chat/clear` |
+| `list_datasets` | `GET /v1/datasets` |
+| `retrieve_dataset` | `POST /v1/datasets/retrieve` |
