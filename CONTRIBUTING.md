@@ -6,7 +6,7 @@ create a virtual environment:
 python -m venv ./.venv
 ```
 
-active the virtual environment:
+activate the virtual environment:
 
 ```shell
 source ./.venv/bin/activate
@@ -15,7 +15,7 @@ source ./.venv/bin/activate
 We use [uv](https://docs.astral.sh/uv/) to manage dependencies, you can install it by:
 
 ```shell
-python -m pip install uv 
+python -m pip install uv
 ```
 
 And then install dependencies:
@@ -24,24 +24,38 @@ And then install dependencies:
 uv sync
 ```
 
+> `uv.lock` is intentionally absent: the `newcoze` SDK is not published to PyPI yet, so no
+> valid lock file can be generated. Run `uv lock` once the package is published.
+
 ## Pre Commit
 
 ```shell
 pre-commit install
 ```
 
+## Configuration
+
+The SDK does not embed any endpoint, so the API base has to be provided explicitly:
+
+| Setting | Environment variable | CLI flag |
+|---------|----------------------|----------|
+| API base | `NEWCOZE_API_BASE` | `--newcoze-api-base` |
+| API token | `NEWCOZE_API_TOKEN` | `--newcoze-api-token` |
+
+`NEWCOZE_API_BASE` is required; the server refuses to start without it.
+
 ## Dev MCP Server
 
-start mcp dev server:
-
+start the MCP dev server:
 
 ```shell
-export COZE_API_TOKEN=your_coze_token
-mcp dev src/coze_mcp_server/server.py
+export NEWCOZE_API_BASE=https://your-newcoze-host
+export NEWCOZE_API_TOKEN=your_newcoze_token
+mcp dev src/newcoze_mcp_server/server.py
 ```
 
 ## Prod MCP Server
 
 ```shell
-uvx coze-mcp-server --coze-api-token=your_coze_token
+uvx newcoze-mcp-server --newcoze-api-base=https://your-newcoze-host --newcoze-api-token=your_newcoze_token
 ```

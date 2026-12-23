@@ -37,7 +37,7 @@ jobs:
           uv build
       - name: Check
         run: |
-          uvx ruff check src/coze_mcp_server
+          uvx ruff check src/newcoze_mcp_server
           uvx ruff format --check
           uvx mypy .
 

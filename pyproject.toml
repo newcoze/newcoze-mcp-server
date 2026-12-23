@@ -1,17 +1,14 @@
 [project]
-name = "coze-mcp-server"
+name = "newcoze-mcp-server"
 version = "0.0.4"
-description = "MCP Server for Coze(coze.com/coze.cn)"
-authors = [
-    { name = "chyroc", email = "chyroc@bytedance.com" },
-]
+description = "MCP Server for the Newcoze OpenAPI v1"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
-keywords = ["coze", "mcp", "llm"]
+keywords = ["newcoze", "mcp", "llm"]
 license = { text = "MIT" }
 dependencies = [
-    "cozepy>=0.13.0",
-    "mcp[cli]>=1.5.0",
+    "newcoze>=0.20.0",
+    "mcp[cli]>=1.5.0,<2.0.0",
     "pydantic>=2.0.0",
 ]
 
@@ -24,7 +21,7 @@ dev = [
 ]
 
 [project.scripts]
-coze-mcp-server = "coze_mcp_server:main"
+newcoze-mcp-server = "newcoze_mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

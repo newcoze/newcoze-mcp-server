@@ -2,14 +2,12 @@ import os
 import sys
 from typing import Any, Dict, List, Optional
 
-from cozepy import (  # type: ignore
-    COZE_CN_BASE_URL,
-    AsyncCoze,
+from newcoze import (  # type: ignore
+    AsyncClient,
     AsyncTokenAuth,
     ChatEventType,
     ChatInputMessage,
     DatasetFormatType,
-    PublishStatus,
     SearchType,
     WorkflowMode,
 )
@@ -23,29 +21,32 @@ class Config(BaseModel):
 
     @staticmethod
     def build() -> "Config":
-        api_base = os.getenv("NEWCOZE_API_BASE") or os.getenv("COZE_API_BASE") or COZE_CN_BASE_URL
-        api_token = os.getenv("NEWCOZE_API_TOKEN") or os.getenv("COZE_API_TOKEN") or ""
+        # The SDK does not embed any endpoint: the base url has to be set explicitly.
+        api_base = os.getenv("NEWCOZE_API_BASE") or ""
+        api_token = os.getenv("NEWCOZE_API_TOKEN") or ""
 
         for idx, val in enumerate(sys.argv):
-            if val in ("--newcoze-api-base", "--coze-api-base") and idx + 1 < len(sys.argv):
+            if val == "--newcoze-api-base" and idx + 1 < len(sys.argv):
                 api_base = sys.argv[idx + 1]
-            elif val in ("--newcoze-api-token", "--coze-api-token") and idx + 1 < len(sys.argv):
+            elif val == "--newcoze-api-token" and idx + 1 < len(sys.argv):
                 api_token = sys.argv[idx + 1]
             elif val.startswith("--newcoze-api-base="):
                 api_base = val.split("--newcoze-api-base=", 1)[1]
-            elif val.startswith("--coze-api-base="):
-                api_base = val.split("--coze-api-base=", 1)[1]
             elif val.startswith("--newcoze-api-token="):
                 api_token = val.split("--newcoze-api-token=", 1)[1]
-            elif val.startswith("--coze-api-token="):
-                api_token = val.split("--coze-api-token=", 1)[1]
+
+        if not api_base:
+            raise RuntimeError(
+                "NEWCOZE_API_BASE is required: the SDK does not embed any endpoint, "
+                "please point it at your own Newcoze deployment"
+            )
 
         return Config(api_base=api_base, api_token=api_token)
 
 
 class NewcozeServer:
     def __init__(self, api_base: str, api_token: str):
-        self.coze = AsyncCoze(auth=AsyncTokenAuth(token=api_token), base_url=api_base)
+        self.client = AsyncClient(auth=AsyncTokenAuth(token=api_token), base_url=api_base)
 
     async def workflow_chat(
         self,
@@ -57,7 +58,7 @@ class NewcozeServer:
     ) -> Dict[str, Any]:
         chunks: List[str] = []
         resolved_conversation_id = conversation_id or ""
-        async for event in self.coze.workflows.chat.stream(
+        async for event in self.client.workflows.chat.stream(
             workflow_id=str(workflow_id),
             message=ChatInputMessage.build_text(content),
             conversation_id=conversation_id,
@@ -88,13 +89,11 @@ def unwrap_id(value: str) -> str:
 @mcp.tool(description="List workflows and chatflows in the current API key workspace")
 async def list_workflows(
     workflow_mode: Optional[str] = None,
-    publish_status: str = "published_online",
     page_num: int = 1,
     page_size: int = 20,
 ) -> Dict[str, Any]:
-    page = await server.coze.workflows.list(
+    page = await server.client.workflows.list(
         workflow_mode=WorkflowMode(workflow_mode) if workflow_mode else None,
-        publish_status=PublishStatus(publish_status) if publish_status else None,
         page_num=page_num,
         page_size=page_size,
     )
@@ -109,7 +108,7 @@ async def get_workflow_info(
     workflow_id: str,
     include_input_output: bool = True,
 ) -> Dict[str, Any]:
-    info = await server.coze.workflows.retrieve(
+    info = await server.client.workflows.retrieve(
         workflow_id=unwrap_id(workflow_id),
         include_input_output=include_input_output,
     )
@@ -122,7 +121,7 @@ async def run_workflow(
     parameters: Optional[Dict[str, Any]] = None,
     workflow_version: Optional[str] = None,
 ) -> Dict[str, Any]:
-    res = await server.coze.workflows.runs.create(
+    res = await server.client.workflows.runs.create(
         workflow_id=unwrap_id(workflow_id),
         parameters=parameters,
         is_async=False,
@@ -153,7 +152,7 @@ async def clear_chat_context(
     conversation_id: str,
     workflow_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    res = await server.coze.workflows.chat.clear(
+    res = await server.client.workflows.chat.clear(
         conversation_id=unwrap_id(conversation_id),
         workflow_id=unwrap_id(workflow_id) if workflow_id else None,
     )
@@ -167,7 +166,7 @@ async def list_datasets(
     page_num: int = 1,
     page_size: int = 20,
 ) -> Dict[str, Any]:
-    page = await server.coze.datasets.list(
+    page = await server.client.datasets.list(
         name=name,
         format_type=DatasetFormatType(format_type) if format_type is not None else None,
         page_num=page_num,
@@ -187,15 +186,13 @@ async def retrieve_dataset(
     top_k: int = 5,
     min_score: float = 0.5,
     enable_rerank: bool = False,
-    document_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    res = await server.coze.datasets.retrieve(
+    res = await server.client.datasets.retrieve(
         dataset_ids=[unwrap_id(d) for d in dataset_ids],
         query=query,
         search_type=SearchType(search_type),
         top_k=top_k,
         min_score=min_score,
         enable_rerank=enable_rerank,
-        document_ids=[unwrap_id(d) for d in document_ids] if document_ids else None,
     )
     return res.model_dump(exclude_none=True)
