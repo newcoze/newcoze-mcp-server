@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 from typing import Any, Dict, List, Optional
 
@@ -7,7 +8,6 @@ from newcoze import (  # type: ignore
     AsyncTokenAuth,
     ChatEventType,
     ChatInputMessage,
-    DatasetFormatType,
     SearchType,
     WorkflowMode,
 )
@@ -159,16 +159,21 @@ async def clear_chat_context(
     return res.model_dump(exclude_none=True)
 
 
+_VER_SELECTOR_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+
 @mcp.tool(description="List knowledge datasets in the current API key workspace")
 async def list_datasets(
     name: Optional[str] = None,
-    format_type: Optional[int] = None,
     page_num: int = 1,
     page_size: int = 20,
 ) -> Dict[str, Any]:
+    if page_num < 1:
+        raise ValueError("page_num must be >= 1")
+    if not (1 <= page_size <= 100):
+        raise ValueError("page_size must be between 1 and 100")
     page = await server.client.datasets.list(
         name=name,
-        format_type=DatasetFormatType(format_type) if format_type is not None else None,
         page_num=page_num,
         page_size=page_size,
     )
@@ -178,17 +183,70 @@ async def list_datasets(
     }
 
 
-@mcp.tool(description="Retrieve relevant chunks from one or more knowledge datasets")
+@mcp.tool(
+    description=(
+        "List active released versions of a knowledge dataset (only active vX.Y.Z versions are returned)"
+    )
+)
+async def list_dataset_versions(
+    dataset_id: str,
+    page_num: int = 1,
+    page_size: int = 20,
+) -> Dict[str, Any]:
+    did = unwrap_id(str(dataset_id)).strip()
+    if not did.isdigit():
+        raise ValueError("dataset_id must be a numeric string")
+    data = await server.client.datasets.list_versions(
+        dataset_id=did,
+        page_num=page_num,
+        page_size=page_size,
+    )
+    return data.model_dump(exclude_none=True)
+
+
+@mcp.tool(
+    description=(
+        "Retrieve relevant slices from one or more knowledge datasets. "
+        "datasets is a list of {dataset_id: string, version?: string} (version defaults to 'latest'; draft is forbidden). "
+        "top_k is the TOTAL number of chunks across all datasets (1..50, default 5). "
+        "min_score defaults to 0 and can only be non-zero for search_type='semantic' without rerank or when enable_rerank=True."
+    )
+)
 async def retrieve_dataset(
-    dataset_ids: List[str],
+    datasets: List[Dict[str, Any]],
     query: str,
     search_type: str = "hybrid",
     top_k: int = 5,
-    min_score: float = 0.5,
+    min_score: float = 0.0,
     enable_rerank: bool = False,
 ) -> Dict[str, Any]:
+    if not datasets:
+        raise ValueError("datasets must be non-empty")
+    if len(datasets) > 20:
+        raise ValueError("at most 20 datasets per request")
+    normalized = []
+    for d in datasets:
+        did = unwrap_id(str(d.get("dataset_id", "")).strip())
+        if not did.isdigit():
+            raise ValueError("each dataset_id in datasets must be a numeric string")
+        ver = str(d.get("version") or "latest").strip()
+        if ver != "latest" and not _VER_SELECTOR_RE.match(ver):
+            raise ValueError("version must be 'latest' or 'vX.Y.Z' (draft is forbidden)")
+        normalized.append({"dataset_id": did, "version": ver})
+
+    if not (1 <= top_k <= 50):
+        raise ValueError("top_k must be between 1 and 50")
+    if search_type not in ("hybrid", "semantic", "full_text"):
+        raise ValueError("search_type must be one of: hybrid, semantic, full_text")
+    if min_score < 0 or min_score > 1:
+        raise ValueError("min_score must be between 0 and 1")
+    if min_score != 0.0 and not enable_rerank and search_type != "semantic":
+        raise ValueError(
+            "non-zero min_score is only allowed for search_type='semantic' (without rerank) or when enable_rerank=True"
+        )
+
     res = await server.client.datasets.retrieve(
-        dataset_ids=[unwrap_id(d) for d in dataset_ids],
+        datasets=normalized,
         query=query,
         search_type=SearchType(search_type),
         top_k=top_k,
@@ -196,3 +254,4 @@ async def retrieve_dataset(
         enable_rerank=enable_rerank,
     )
     return res.model_dump(exclude_none=True)
+
