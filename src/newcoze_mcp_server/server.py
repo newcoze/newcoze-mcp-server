@@ -206,51 +206,47 @@ async def list_dataset_versions(
 
 @mcp.tool(
     description=(
-        "Retrieve relevant slices from one or more knowledge datasets. "
-        "datasets is a list of {dataset_id: string, version?: string} (version defaults to 'latest'; draft is forbidden). "
-        "top_k is the TOTAL number of chunks across all datasets (1..50, default 5). "
-        "min_score defaults to 0 and can only be non-zero for search_type='semantic' without rerank or when enable_rerank=True."
+        "Retrieve relevant records from a knowledge dataset via Dify-compatible retrieval API with version pinning. "
+        "version defaults to 'latest' (supports 'vX.Y.Z', 'latest', or 'external'; 'draft' is forbidden). "
+        "top_k is 1..50 (default 5); score_threshold is 0..1 (default 0)."
     )
 )
 async def retrieve_dataset(
-    datasets: List[Dict[str, Any]],
+    knowledge_id: str,
     query: str,
-    search_type: str = "hybrid",
+    version: str = "latest",
     top_k: int = 5,
-    min_score: float = 0.0,
+    score_threshold: float = 0.0,
+    search_type: Optional[str] = None,
     enable_rerank: bool = False,
 ) -> Dict[str, Any]:
-    if not datasets:
-        raise ValueError("datasets must be non-empty")
-    if len(datasets) > 20:
-        raise ValueError("at most 20 datasets per request")
-    normalized = []
-    for d in datasets:
-        did = unwrap_id(str(d.get("dataset_id", "")).strip())
-        if not did.isdigit():
-            raise ValueError("each dataset_id in datasets must be a numeric string")
-        ver = str(d.get("version") or "latest").strip()
-        if ver != "latest" and not _VER_SELECTOR_RE.match(ver):
-            raise ValueError("version must be 'latest' or 'vX.Y.Z' (draft is forbidden)")
-        normalized.append({"dataset_id": did, "version": ver})
-
+    kid = unwrap_id(str(knowledge_id or "").strip())
+    if not kid or not kid.isdigit():
+        raise ValueError("knowledge_id must be a numeric string")
+    ver = str(version or "latest").strip()
+    if ver not in ("latest", "external") and not _VER_SELECTOR_RE.match(ver):
+        raise ValueError("version must be 'latest', 'external', or 'vX.Y.Z' (draft is forbidden)")
+    if not str(query or "").strip():
+        raise ValueError("query must be non-empty")
     if not (1 <= top_k <= 50):
         raise ValueError("top_k must be between 1 and 50")
-    if search_type not in ("hybrid", "semantic", "full_text"):
-        raise ValueError("search_type must be one of: hybrid, semantic, full_text")
-    if min_score < 0 or min_score > 1:
-        raise ValueError("min_score must be between 0 and 1")
-    if min_score != 0.0 and not enable_rerank and search_type != "semantic":
-        raise ValueError(
-            "non-zero min_score is only allowed for search_type='semantic' (without rerank) or when enable_rerank=True"
-        )
+    if score_threshold < 0 or score_threshold > 1:
+        raise ValueError("score_threshold must be between 0 and 1")
+    if search_type is not None:
+        if search_type not in ("hybrid", "semantic", "full_text"):
+            raise ValueError("search_type must be one of: hybrid, semantic, full_text")
+        if score_threshold != 0.0 and not enable_rerank and search_type != "semantic":
+            raise ValueError(
+                "non-zero score_threshold is only allowed for search_type='semantic' (without rerank) or when enable_rerank=True"
+            )
 
     res = await server.client.datasets.retrieve(
-        datasets=normalized,
+        knowledge_id=kid,
+        version=ver,
         query=query,
-        search_type=SearchType(search_type),
         top_k=top_k,
-        min_score=min_score,
+        score_threshold=score_threshold,
+        search_type=SearchType(search_type) if search_type else None,
         enable_rerank=enable_rerank,
     )
     return res.model_dump(exclude_none=True)

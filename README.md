@@ -17,7 +17,7 @@ Model Context Protocol (MCP) server aligned with Newcoze OpenAPI v1 (`docs/opena
 | `chat_with_workflow` | `POST /v1/workflows/chat` |
 | `clear_chat_context` | `POST /v1/workflows/chat/clear` |
 | `list_datasets` | `GET /v1/datasets` |
-| `retrieve_dataset` | `POST /v1/datasets/retrieve` |
+| `retrieve_dataset` | `POST /v1/datasets/retrieval` |
 | `list_dataset_versions` | `GET /v1/datasets/:dataset_id/versions` |
 
 ## Knowledge Tool Parameters

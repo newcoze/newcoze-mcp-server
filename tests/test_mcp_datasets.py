@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-# Config.build() 在模块 import 时读取环境变量，必须先于 import newcoze_mcp_server.server 设置。
+# Config.build() reads env vars at import time.
 os.environ.setdefault("NEWCOZE_API_BASE", "http://127.0.0.1:18888")
 os.environ.setdefault("NEWCOZE_API_TOKEN", "test-only-token")
 
@@ -47,32 +47,33 @@ def test_list_dataset_versions_passes_dataset_id():
 
 
 def test_retrieve_dataset_normalizes_version_and_defaults():
-    mock_ret = AsyncMock(return_value=_FakeResp({"chunks": [], "resolved": []}))
+    mock_ret = AsyncMock(return_value=_FakeResp({"records": [], "knowledge_id": "1000001", "version": "latest"}))
     with patch.object(srv.server.client.datasets, "retrieve", new=mock_ret):
         out = asyncio.run(
-            srv.retrieve_dataset(datasets=[{"dataset_id": "1000001"}], query="hi")
+            srv.retrieve_dataset(knowledge_id="id:1000001", query="hi")
         )
-    assert out == {"chunks": [], "resolved": []}
+    assert out == {"records": [], "knowledge_id": "1000001", "version": "latest"}
     kwargs = mock_ret.await_args.kwargs
-    assert kwargs["datasets"] == [{"dataset_id": "1000001", "version": "latest"}]
-    assert kwargs["min_score"] == 0.0
-    assert "dataset_ids" not in kwargs
+    assert kwargs["knowledge_id"] == "1000001"
+    assert kwargs["version"] == "latest"
+    assert kwargs["score_threshold"] == 0.0
+    assert kwargs["top_k"] == 5
 
 
 @pytest.mark.parametrize(
     "bad_kwargs",
     [
-        {"datasets": [{"dataset_id": "1000001", "version": "draft"}], "query": "hi"},
-        {"datasets": [{"dataset_id": "1000001", "version": "1.0.0"}], "query": "hi"},
+        {"knowledge_id": "1000001", "version": "draft", "query": "hi"},
+        {"knowledge_id": "1000001", "version": "1.0.0", "query": "hi"},
         {
-            "datasets": [{"dataset_id": "1000001"}],
+            "knowledge_id": "1000001",
             "query": "hi",
             "search_type": "hybrid",
-            "min_score": 0.5,
+            "score_threshold": 0.5,
             "enable_rerank": False,
         },
-        {"datasets": [{"dataset_id": "1000001"}], "query": "hi", "top_k": 0},
-        {"datasets": [], "query": "hi"},
+        {"knowledge_id": "1000001", "query": "hi", "top_k": 0},
+        {"knowledge_id": "", "query": "hi"},
     ],
 )
 def test_retrieve_dataset_invalid_inputs_raise_without_sdk_call(bad_kwargs):
