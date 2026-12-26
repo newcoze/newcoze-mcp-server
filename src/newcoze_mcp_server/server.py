@@ -40,6 +40,10 @@ class Config(BaseModel):
                 "NEWCOZE_API_BASE is required: the SDK does not embed any endpoint, "
                 "please point it at your own Newcoze deployment"
             )
+        if not api_token:
+            raise RuntimeError(
+                "NEWCOZE_API_TOKEN is required: please set NEWCOZE_API_TOKEN or pass --newcoze-api-token"
+            )
 
         return Config(api_base=api_base, api_token=api_token)
 
@@ -57,6 +61,7 @@ class NewcozeServer:
         workflow_version: Optional[str] = None,
     ) -> Dict[str, Any]:
         chunks: List[str] = []
+        completed_chunks: List[str] = []
         resolved_conversation_id = conversation_id or ""
         async for event in self.client.workflows.chat.stream(
             workflow_id=str(workflow_id),
@@ -69,9 +74,15 @@ class NewcozeServer:
                 resolved_conversation_id = event.chat.conversation_id
             if event.event == ChatEventType.CONVERSATION_MESSAGE_DELTA and event.message:
                 chunks.append(event.message.content)
+            elif (
+                event.event == ChatEventType.CONVERSATION_MESSAGE_COMPLETED
+                and event.message
+                and event.message.content
+            ):
+                completed_chunks.append(event.message.content)
         return {
             "conversation_id": resolved_conversation_id,
-            "content": "".join(chunks),
+            "content": "".join(chunks) if chunks else "".join(completed_chunks),
         }
 
 
@@ -100,6 +111,7 @@ async def list_workflows(
     return {
         "items": [item.model_dump() for item in page.items],
         "has_more": page.has_more,
+        "total_count": getattr(page, "total", 0),
     }
 
 
@@ -179,6 +191,7 @@ async def list_datasets(
     )
     return {
         "total_count": page.total,
+        "has_more": getattr(page, "has_more", False),
         "dataset_list": [item.model_dump() for item in page.items],
     }
 
@@ -221,9 +234,19 @@ async def retrieve_dataset(
     enable_rerank: bool = False,
 ) -> Dict[str, Any]:
     kid = unwrap_id(str(knowledge_id or "").strip())
-    if not kid or not kid.isdigit():
-        raise ValueError("knowledge_id must be a numeric string")
+    if not kid:
+        raise ValueError("knowledge_id must be a numeric string or '<id>@<version>'")
     ver = str(version or "latest").strip()
+    if "@" in kid:
+        base_id, inline_ver = kid.split("@", 1)
+        if not base_id.isdigit():
+            raise ValueError("knowledge_id prefix before '@' must be a numeric string")
+        if inline_ver not in ("latest", "external") and not _VER_SELECTOR_RE.match(inline_ver):
+            raise ValueError("inline version in knowledge_id must be 'latest', 'external', or 'vX.Y.Z' (draft is forbidden)")
+        if ver == "latest":
+            ver = inline_ver
+    elif not kid.isdigit():
+        raise ValueError("knowledge_id must be a numeric string or '<id>@<version>'")
     if ver not in ("latest", "external") and not _VER_SELECTOR_RE.match(ver):
         raise ValueError("version must be 'latest', 'external', or 'vX.Y.Z' (draft is forbidden)")
     if not str(query or "").strip():

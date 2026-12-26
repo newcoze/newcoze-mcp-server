@@ -4,8 +4,8 @@ Model Context Protocol (MCP) server aligned with Newcoze OpenAPI v1 (`docs/opena
 
 ## Environment Variables
 
-- `NEWCOZE_API_TOKEN` (or `COZE_API_TOKEN`): Space-bound API key (`ncz_...`).
-- `NEWCOZE_API_BASE` (or `COZE_API_BASE`): Base URL of the Newcoze backend (e.g. `http://localhost:8888`).
+- `NEWCOZE_API_TOKEN`: Space-bound API key (`sk-...`).
+- `NEWCOZE_API_BASE`: Base URL of the Newcoze backend (e.g. `http://localhost:8888`).
 
 ## Exposed Tools (8)
 

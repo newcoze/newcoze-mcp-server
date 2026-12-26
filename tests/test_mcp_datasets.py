@@ -82,3 +82,36 @@ def test_retrieve_dataset_invalid_inputs_raise_without_sdk_call(bad_kwargs):
         with pytest.raises(ValueError):
             asyncio.run(srv.retrieve_dataset(**bad_kwargs))
     mock_ret.assert_not_awaited()
+
+
+def test_retrieve_dataset_accepts_id_at_version_shorthand():
+    mock_ret = AsyncMock(
+        return_value=_FakeResp({"records": [], "knowledge_id": "1000001@v1.2.3", "version": "v1.2.3"})
+    )
+    with patch.object(srv.server.client.datasets, "retrieve", new=mock_ret):
+        out = asyncio.run(srv.retrieve_dataset(knowledge_id="1000001@v1.2.3", query="hi"))
+    assert out["version"] == "v1.2.3"
+    kwargs = mock_ret.await_args.kwargs
+    assert kwargs["knowledge_id"] == "1000001@v1.2.3"
+    assert kwargs["version"] == "v1.2.3"
+
+
+def test_workflow_chat_falls_back_to_completed_message_when_no_delta():
+    async def _fake_stream(**_kwargs):
+        yield SimpleNamespace(
+            event=srv.ChatEventType.CONVERSATION_MESSAGE_COMPLETED,
+            chat=None,
+            message=SimpleNamespace(content="interrupt card payload"),
+        )
+
+    with patch.object(srv.server.client.workflows.chat, "stream", side_effect=_fake_stream):
+        out = asyncio.run(srv.server.workflow_chat(workflow_id="123", content="hi"))
+    assert out["content"] == "interrupt card payload"
+
+
+def test_config_build_requires_api_token(monkeypatch):
+    monkeypatch.setenv("NEWCOZE_API_BASE", "http://127.0.0.1:18888")
+    monkeypatch.delenv("NEWCOZE_API_TOKEN", raising=False)
+    monkeypatch.setattr(srv.sys, "argv", ["newcoze-mcp-server"])
+    with pytest.raises(RuntimeError, match="NEWCOZE_API_TOKEN"):
+        srv.Config.build()

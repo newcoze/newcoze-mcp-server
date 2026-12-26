@@ -1,13 +1,13 @@
 [project]
 name = "newcoze-mcp-server"
-version = "0.0.4"
+version = "1.0.0"
 description = "MCP Server for the Newcoze OpenAPI v1"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
 keywords = ["newcoze", "mcp", "llm"]
 license = { text = "MIT" }
 dependencies = [
-    "newcoze>=0.21.0",
+    "newcoze>=1.0.0",
     "mcp[cli]>=1.5.0,<2.0.0",
     "pydantic>=2.0.0",
 ]
